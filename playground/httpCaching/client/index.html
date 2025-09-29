@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Document</title>
+    <style>
+      body {
+        margin: 20px;
+      }
+      .cache {
+        margin-bottom: 20px;
+        line-height: 26px;
+      }
+
+      .red {
+        color: red;
+      }
+    </style>
+  </head>
+
+  <body>
+    <div>当前时间：<span class="clock"></span></div>
+    <hr />
+    <h3>1.强缓存（浏览器在本地判断是否命中缓存）</h3>
+    <p>
+      <mark>浏览器顶部的刷新按钮不会触发强缓存</mark>
+    </p>
+
+    <div class="cache">
+      <button id="expires">发送用 Expires 响应头控制强缓存的请求</button>
+      <span class="expires-info"> 在<span class="red"></span>之前的请求会使用本地缓存 </span>
+    </div>
+    <div class="cache">
+      <button id="max-age">发送用 Cache-Control: max-age 响应头控制强缓存的请求</button>
+      <span class="max-age-info"> 在<span class="red"></span>之前的请求会使用本地缓存 </span>
+    </div>
+
+    <hr />
+    <h3>2.协商缓存（浏览器与服务器交互后，服务器告诉浏览器是否命中缓存）</h3>
+    <p>
+      <mark>服务端每30s会自动修改一次文件内容，模拟文件发生变化</mark>
+    </p>
+    <div class="cache">
+      <button id="last-modified">发送用 Last-Modify 响应头控制协商缓存的请求</button>
+      <span class="last-modified-info"> </span>
+    </div>
+    <div class="cache">
+      <button id="eTag">发送用 ETag 响应头控制协商缓存的请求</button>
+      <span class="eTag-info"> </span>
+    </div>
+
+    <script type="module">
+      import dayjs from "https://cdn.jsdelivr.net/npm/dayjs@1.11.18/+esm";
+
+      // Expires
+      const expiresBtn = document.querySelector("#expires");
+      const expiresInfo = document.querySelector(".expires-info > .red");
+      expiresBtn.addEventListener("click", () => {
+        fetch("http://localhost:3000/expires").then((res) => {
+          const expires = res.headers.get("expires");
+          expiresInfo.innerText = dayjs(expires).format("YYYY-MM-DD HH:mm:ss");
+        });
+      });
+
+      // Cache-Control: max-age
+      const maxAgeBtn = document.querySelector("#max-age");
+      const maxAgeInfo = document.querySelector(".max-age-info > .red");
+      const cacheControl = { maxAge: 0, expires: "" };
+      maxAgeBtn.addEventListener("click", () => {
+        fetch("http://localhost:3000/max-age").then((res) => {
+          if (cacheControl.maxAge === 0) {
+            const max_age = Number(res.headers.get("cache-control").split("=")[1]);
+            cacheControl.maxAge = max_age;
+            maxAgeInfo.innerText = dayjs().add(max_age, "second").format("YYYY-MM-DD HH:mm:ss");
+            cacheControl.expires = dayjs().add(max_age, "second").format("YYYY-MM-DD HH:mm:ss");
+          }
+        });
+      });
+
+      // Last-Modified If-Modified-Since
+      const lastModifiedBtn = document.querySelector("#last-modified");
+      const lastModifiedInfo = document.querySelector(".last-modified-info");
+      lastModifiedBtn.addEventListener("click", () => {
+        fetch("http://localhost:3000/last-modified").then((res) => {
+          const lastModified = res.headers.get("last-modified");
+          lastModifiedInfo.innerText = `文件的修改时间是${dayjs(lastModified).format(
+            "YYYY-MM-DD HH:mm:ss"
+          )}`;
+        });
+      });
+
+      // Etag If-None-Match
+      const eTagBtn = document.querySelector("#eTag");
+      const eTagInfo = document.querySelector(".eTag-info");
+      eTagBtn.addEventListener("click", () => {
+        fetch("http://localhost:3000/eTag").then((res) => {
+          const eTag = res.headers.get("eTag");
+          eTagInfo.innerText = `文件的 eTag 是 ${eTag}`;
+        });
+      });
+
+      const clock = document.querySelector(".clock");
+      function interval() {
+        clock.innerText = dayjs().format("YYYY-MM-DD HH:mm:ss");
+        cacheControl.maxAge = Math.max(0, cacheControl.maxAge - 1);
+        setTimeout(interval, 1000);
+      }
+      interval();
+    </script>
+  </body>
+</html>
